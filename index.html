@@ -91,20 +91,6 @@
         <textarea class="form-textarea" id="ticketDesc" placeholder="תאר בפירוט מה קרה, מה ניסית, מה אתה צריך..." rows="4"></textarea>
       </div>
 
-      <div class="form-group">
-        <label class="form-label">צילום מסך (אופציונלי)</label>
-        <div class="upload-area" id="uploadArea">
-          <input type="file" accept="image/*" id="screenshotInput" onchange="previewImage(event)">
-          <span class="upload-icon">📎</span>
-          <div>לחץ לבחור תמונה או גרור לכאן</div>
-          <div style="font-size:0.78rem;margin-top:4px;opacity:0.7">PNG, JPG, GIF עד 10MB</div>
-        </div>
-        <div class="upload-preview" id="uploadPreview" style="display:none">
-          <img id="previewImg" src="" alt="תצוגה מקדימה">
-          <button type="button" class="remove-img" onclick="removeImage()" title="הסר תמונה">✕</button>
-        </div>
-      </div>
-
       <button type="submit" class="btn btn-primary btn-full" id="submitBtn">
         📨 שלח כרטיסייה
       </button>
@@ -131,18 +117,16 @@
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
 
 <script src="./config.js"></script>
 <script>
 // ─── Firebase Init ───
 const isConfigured = CONFIG.firebase.apiKey !== 'REPLACE_WITH_YOUR_API_KEY';
-let db, storage;
+let db;
 
 if (isConfigured) {
   firebase.initializeApp(CONFIG.firebase);
   db = firebase.firestore();
-  storage = firebase.storage();
 } else {
   document.getElementById('setupBanner').style.display = 'block';
 }
@@ -276,7 +260,6 @@ function renderTickets() {
       ${t.description ? `<div class="card-desc">${escapeHtml(t.description)}</div>` : ''}
       <div class="card-footer">
         <span class="replies-count">💬 ${t.repliesCount || 0} תגובות</span>
-        ${t.screenshotUrl ? '<span class="has-screenshot">📎 צילום מסך</span>' : ''}
       </div>
     </a>
   `).join('');
@@ -300,7 +283,6 @@ async function submitNewTicket(e) {
   const name = document.getElementById('ticketName').value.trim();
   const title = document.getElementById('ticketTitle').value.trim();
   const desc = document.getElementById('ticketDesc').value.trim();
-  const file = document.getElementById('screenshotInput').files[0];
 
   if (!name || !title) return;
 
@@ -311,32 +293,16 @@ async function submitNewTicket(e) {
   try {
     localStorage.setItem('userName', name);
 
-    // Create ticket doc first to get ID
     const ticketRef = await db.collection('tickets').add({
       title,
       description: desc,
       submitterName: name,
       status: 'open',
-      screenshotUrl: null,
       repliesCount: 0,
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     });
 
-    // Upload screenshot if provided
-    if (file) {
-      try {
-        const compressed = await compressImage(file, 1600, 0.85);
-        const storageRef = storage.ref(`screenshots/${ticketRef.id}/${file.name}`);
-        const snap = await storageRef.putString(compressed, 'data_url');
-        const url = await snap.ref.getDownloadURL();
-        await ticketRef.update({ screenshotUrl: url });
-      } catch (imgErr) {
-        console.warn('Screenshot upload failed:', imgErr);
-      }
-    }
-
-    // Send ntfy notification
     sendNtfyNotification(
       '🎫 כרטיסייה חדשה',
       `מאת ${name}: ${title}`,
@@ -345,7 +311,7 @@ async function submitNewTicket(e) {
     );
 
     closeModal('newTicketModal');
-    resetNewTicketForm();
+    document.getElementById('newTicketForm').reset();
     showToast('הכרטיסייה נפתחה בהצלחה! ✅', 'success');
 
   } catch (err) {
@@ -355,31 +321,6 @@ async function submitNewTicket(e) {
     btn.disabled = false;
     btn.textContent = '📨 שלח כרטיסייה';
   }
-}
-
-function resetNewTicketForm() {
-  document.getElementById('newTicketForm').reset();
-  removeImage();
-}
-
-// ─── Image Handling ───
-function previewImage(e) {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = ev => {
-    document.getElementById('previewImg').src = ev.target.result;
-    document.getElementById('uploadPreview').style.display = 'inline-block';
-    document.getElementById('uploadArea').style.display = 'none';
-  };
-  reader.readAsDataURL(file);
-}
-
-function removeImage() {
-  document.getElementById('screenshotInput').value = '';
-  document.getElementById('uploadPreview').style.display = 'none';
-  document.getElementById('uploadArea').style.display = 'block';
-  document.getElementById('previewImg').src = '';
 }
 
 // ─── Utilities ───
@@ -435,24 +376,6 @@ function sendNtfyNotification(title, message, tags = [], ticketId = '') {
   }).catch(() => {});
 }
 
-function compressImage(file, maxWidth, quality) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      const canvas = document.createElement('canvas');
-      let w = img.width, h = img.height;
-      if (w > maxWidth) { h = Math.round(h * maxWidth / w); w = maxWidth; }
-      canvas.width = w; canvas.height = h;
-      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-      resolve(canvas.toDataURL('image/jpeg', quality));
-    };
-    img.onerror = reject;
-    img.src = url;
-  });
-}
-
 // ─── Keyboard shortcuts ───
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
@@ -466,7 +389,6 @@ document.addEventListener('keydown', e => {
 updateOwnerUI();
 loadTickets();
 
-// Register service worker
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
