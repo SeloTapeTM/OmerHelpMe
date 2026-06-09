@@ -3,7 +3,7 @@
 > A dead-simple Hebrew support-ticket web app for your family.  
 > No server. No accounts. Hosted free on GitHub Pages (public repo — secrets stay safe).
 
-**Stack:** GitHub Pages · Firebase Firestore · Firebase Storage · [ntfy.sh](https://ntfy.sh)
+**Stack:** GitHub Pages · Firebase Firestore · [ntfy.sh](https://ntfy.sh)
 
 ---
 
@@ -25,7 +25,7 @@ injected into the app at deploy time — nothing sensitive ever appears in the r
 
 ## Setup guide
 
-Total time: ~15 minutes.
+Total time: ~10 minutes.
 
 ---
 
@@ -58,47 +58,26 @@ service cloud.firestore {
 
 ---
 
-### 3 · Enable Firebase Storage
-
-1. Left sidebar → **Build** → **Storage** → **Get started** → Production mode → **Done**
-2. **Rules** tab → replace with the following → **Publish**:
-
-```
-rules_version = '2';
-service firebase.storage {
-  match /b/{bucket}/o {
-    match /screenshots/{allPaths=**} {
-      allow read: if true;
-      allow write: if request.resource.size < 10 * 1024 * 1024
-                   && request.resource.contentType.matches('image/.*');
-    }
-  }
-}
-```
-
----
-
-### 4 · Get your Firebase config values
+### 3 · Get your Firebase config values
 
 1. **Project Settings** (⚙️ gear) → **General** tab → scroll to **Your apps**
-2. Click **</>** (Web) → register app (any nickname) → you'll see a `firebaseConfig` block:
+2. Click **</>** (Web) → register app (any nickname) → you’ll see a `firebaseConfig` block:
 
 ```js
 const firebaseConfig = {
   apiKey: "AIza...",
   authDomain: "your-project.firebaseapp.com",
   projectId: "your-project-id",
-  storageBucket: "your-project.firebasestorage.app",
   messagingSenderId: "123456789",
   appId: "1:123:web:abc"
 };
 ```
 
-Keep this open — you'll copy these values into GitHub secrets next.
+Keep this open — you’ll copy these values into GitHub secrets next.
 
 ---
 
-### 5 · Set up push notifications (ntfy)
+### 4 · Set up push notifications (ntfy)
 
 1. Install the **ntfy** app on your phone:
    - [Android — Google Play](https://play.google.com/store/apps/details?id=io.heckel.ntfy)
@@ -109,15 +88,15 @@ Keep this open — you'll copy these values into GitHub secrets next.
 
 ---
 
-### 6 · Enable GitHub Pages (via Actions)
+### 5 · Enable GitHub Pages (via Actions)
 
 1. Repo → **Settings** → **Pages** (left sidebar)
 2. Under **Source** → select **GitHub Actions**
-3. That's it — no branch to select. The workflow handles the deployment.
+3. That’s it — no branch to select. The workflow handles the deployment.
 
 ---
 
-### 7 · Add GitHub Actions secrets
+### 6 · Add GitHub Actions secrets
 
 This is how secrets stay out of the public repo. Each secret is encrypted and only injected during the deploy workflow.
 
@@ -126,21 +105,20 @@ This is how secrets stay out of the public repo. Each secret is encrypted and on
 
 | Secret name | Value |
 |---|---|
-| `FIREBASE_API_KEY` | `apiKey` value from step 4 |
+| `FIREBASE_API_KEY` | `apiKey` value from step 3 |
 | `FIREBASE_AUTH_DOMAIN` | `authDomain` value |
 | `FIREBASE_PROJECT_ID` | `projectId` value |
-| `FIREBASE_STORAGE_BUCKET` | `storageBucket` value |
 | `FIREBASE_MESSAGING_SENDER_ID` | `messagingSenderId` value |
 | `FIREBASE_APP_ID` | `appId` value |
-| `NTFY_TOPIC` | Your secret topic name from step 5 |
+| `NTFY_TOPIC` | Your secret topic name from step 4 |
 | `ADMIN_PIN` | A PIN only you know (e.g. `5678`) |
 | `OWNER_NAME` | Your first name in Hebrew (e.g. `אומר`) |
 
 ---
 
-### 8 · Trigger the first deployment
+### 7 · Trigger the first deployment
 
-Push any commit to `main` (or go to **Actions** → **Deploy to GitHub Pages** → **Run workflow**).
+Go to **Actions** → **Deploy to GitHub Pages** → **Run workflow**.
 
 The workflow will:
 1. Generate `config.js` from your secrets (never stored in the repo)
@@ -151,7 +129,7 @@ Wait ~1 minute → your site is live at:
 
 ---
 
-### 9 · Authorize your domain in Firebase
+### 8 · Authorize your domain in Firebase
 
 Firebase blocks requests from unknown domains by default.
 
@@ -160,7 +138,7 @@ Firebase blocks requests from unknown domains by default.
 
 ---
 
-### 10 · Share the link with your family 🎉
+### 9 · Share the link with your family 🎉
 
 ---
 
@@ -170,7 +148,7 @@ Firebase blocks requests from unknown domains by default.
 
 | Action | How |
 |---|---|
-| Open a ticket | Tap **"כרטיסייה חדשה"** → fill in name, subject, description, optional screenshot → Send |
+| Open a ticket | Tap **"כרטיסייה חדשה"** → fill in name, subject, description → Send |
 | Check for replies | Open the ticket from the list |
 | Add a reply | Open the ticket → type in the reply box at the bottom |
 
@@ -200,7 +178,7 @@ Firebase blocks requests from unknown domains by default.
   workflows/
     deploy.yml    CI/CD pipeline: injects secrets → deploys to GitHub Pages
 index.html        Ticket list page (filter tabs, new-ticket modal)
-ticket.html       Ticket detail page (replies, screenshot, owner controls)
+ticket.html       Ticket detail page (replies, owner controls)
 style.css         Hebrew RTL design, mobile-first
 config.js         Template only — real values come from GitHub secrets at build time
 manifest.json     PWA manifest (installable on phones)
@@ -222,9 +200,8 @@ The site is a PWA — you can install it like a native app:
 
 | Problem | Fix |
 |---|---|
-| GitHub Actions workflow fails with "Missing secrets" | Go to Settings → Secrets → Actions and add the missing secrets from Step 7 |
-| Blank page / no tickets loading | Check browser console for Firebase errors. Make sure the GitHub Pages domain is in Firebase authorized domains (Step 9). |
-| Screenshots not uploading | Verify Firebase Storage rules are published correctly (Step 3). |
+| GitHub Actions workflow fails with "Missing secrets" | Go to Settings → Secrets → Actions and add the missing secrets from Step 6 |
+| Blank page / no tickets loading | Check browser console for Firebase errors. Make sure the GitHub Pages domain is in Firebase authorized domains (Step 8). |
 | No push notifications | Check that `NTFY_TOPIC` secret matches exactly what you subscribed to in the app. Topics are case-sensitive. |
 | "Permission denied" from Firestore | Re-check and re-publish the Firestore rules (Step 2). |
 
@@ -232,7 +209,7 @@ The site is a PWA — you can install it like a native app:
 
 ## Security notes
 
-- **Secrets never touch the repo** — they live in GitHub's encrypted secret store and are injected only during the GitHub Actions deploy job.
+- **Secrets never touch the repo** — they live in GitHub’s encrypted secret store and are injected only during the GitHub Actions deploy job.
 - **Firestore rules are open** (`allow read, write: if true`) — fine for a private family URL. See [Firebase security rules docs](https://firebase.google.com/docs/firestore/security/get-started) for tighter control.
-- **Admin PIN is client-side** — prevents accidental status changes but is not cryptographic. Don't reuse a sensitive password.
+- **Admin PIN is client-side** — prevents accidental status changes but is not cryptographic. Don’t reuse a sensitive password.
 - **ntfy topic = notification password** — anyone who knows it can send you push notifications. Keep it random.
